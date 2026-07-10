@@ -1,0 +1,1 @@
+- [AI Provider Factory](ai-provider-factory.md) — pluggable AI factories in lib/ai-providers; missing secrets silently skip, rule-based fallback always active

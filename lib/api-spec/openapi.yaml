@@ -1,0 +1,533 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: NebulaFuse AI Knowledge Graph API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: graphs
+    description: Knowledge graph sessions
+  - name: nodes
+    description: Graph node operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /graphs:
+    get:
+      operationId: listGraphs
+      tags: [graphs]
+      summary: List all graph sessions
+      responses:
+        "200":
+          description: List of graphs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Graph"
+    post:
+      operationId: createGraph
+      tags: [graphs]
+      summary: Create a new graph session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GraphInput"
+      responses:
+        "201":
+          description: Created graph with initial nodes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphWithNodes"
+
+  /graphs/{graphId}:
+    get:
+      operationId: getGraph
+      tags: [graphs]
+      summary: Get graph with all nodes and edges
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Graph with nodes and edges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphWithNodes"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteGraph
+      tags: [graphs]
+      summary: Delete a graph session
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /graphs/{graphId}/nodes/{nodeId}/expand:
+    post:
+      operationId: expandNode
+      tags: [nodes]
+      summary: Semantically expand a node, generating child nodes as a new island or connected subtree
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpandInput"
+      responses:
+        "200":
+          description: New nodes and edges produced by expansion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpansionResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /graphs/{graphId}/cluster:
+    post:
+      operationId: clusterGraph
+      tags: [graphs]
+      summary: Run clustering analysis - identify concept clusters and candidate bridge nodes
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Clustering result with bridge node candidates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClusterResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /graphs/{graphId}/fuse:
+    post:
+      operationId: fuseGraph
+      tags: [graphs]
+      summary: Topology fusion - connect islands via bridge nodes into a unified multi-centric network
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FuseInput"
+      responses:
+        "200":
+          description: Fusion result with new bridge nodes and connections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FusionResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /graphs/{graphId}/nodes/{nodeId}:
+    delete:
+      operationId: deleteNode
+      tags: [nodes]
+      summary: Remove a node and its edges
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /graphs/{graphId}/stats:
+    get:
+      operationId: getGraphStats
+      tags: [graphs]
+      summary: Get graph statistics - islands, bridges, node count, cluster info
+      parameters:
+        - name: graphId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Graph statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphStats"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Graph:
+      type: object
+      properties:
+        id:
+          type: integer
+        rootConcept:
+          type: string
+        description:
+          type: ["string", "null"]
+        phase:
+          type: string
+          enum: [expanding, clustering, fused]
+        nodeCount:
+          type: integer
+        edgeCount:
+          type: integer
+        islandCount:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - rootConcept
+        - description
+        - phase
+        - nodeCount
+        - edgeCount
+        - islandCount
+        - createdAt
+        - updatedAt
+
+    GraphInput:
+      type: object
+      properties:
+        rootConcept:
+          type: string
+          minLength: 1
+        description:
+          type: string
+      required:
+        - rootConcept
+
+    Node:
+      type: object
+      properties:
+        id:
+          type: integer
+        graphId:
+          type: integer
+        label:
+          type: string
+        description:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [root, concept, bridge, cluster-center]
+        islandId:
+          type: ["integer", "null"]
+        parentId:
+          type: ["integer", "null"]
+        depth:
+          type: integer
+        dimension:
+          type: ["string", "null"]
+        weight:
+          type: number
+        x:
+          type: ["number", "null"]
+        y:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - graphId
+        - label
+        - description
+        - type
+        - islandId
+        - parentId
+        - depth
+        - dimension
+        - weight
+        - x
+        - y
+        - createdAt
+
+    Edge:
+      type: object
+      properties:
+        id:
+          type: integer
+        graphId:
+          type: integer
+        sourceId:
+          type: integer
+        targetId:
+          type: integer
+        type:
+          type: string
+          enum: [semantic, bridge, cluster]
+        label:
+          type: ["string", "null"]
+        weight:
+          type: number
+      required:
+        - id
+        - graphId
+        - sourceId
+        - targetId
+        - type
+        - label
+        - weight
+
+    GraphWithNodes:
+      type: object
+      properties:
+        graph:
+          $ref: "#/components/schemas/Graph"
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Edge"
+      required:
+        - graph
+        - nodes
+        - edges
+
+    ExpandInput:
+      type: object
+      properties:
+        dimension:
+          type: string
+          description: Semantic dimension to expand along (e.g. causes, effects, components)
+        asNewIsland:
+          type: boolean
+          description: Whether to create expansion as a new disconnected island
+
+    ExpansionResult:
+      type: object
+      properties:
+        newNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+        newEdges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Edge"
+        islandId:
+          type: ["integer", "null"]
+        message:
+          type: string
+      required:
+        - newNodes
+        - newEdges
+        - islandId
+        - message
+
+    ClusterResult:
+      type: object
+      properties:
+        clusters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClusterInfo"
+        bridgeCandidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/BridgeCandidate"
+        message:
+          type: string
+      required:
+        - clusters
+        - bridgeCandidates
+        - message
+
+    ClusterInfo:
+      type: object
+      properties:
+        islandId:
+          type: integer
+        nodeIds:
+          type: array
+          items:
+            type: integer
+        centerLabel:
+          type: string
+        theme:
+          type: string
+      required:
+        - islandId
+        - nodeIds
+        - centerLabel
+        - theme
+
+    BridgeCandidate:
+      type: object
+      properties:
+        label:
+          type: string
+        description:
+          type: string
+        connectsIslands:
+          type: array
+          items:
+            type: integer
+        confidence:
+          type: number
+      required:
+        - label
+        - description
+        - connectsIslands
+        - confidence
+
+    FuseInput:
+      type: object
+      properties:
+        bridgeCandidateIndices:
+          type: array
+          items:
+            type: integer
+          description: Which bridge candidates to materialize (default all)
+
+    FusionResult:
+      type: object
+      properties:
+        newNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+        newEdges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Edge"
+        phase:
+          type: string
+        message:
+          type: string
+      required:
+        - newNodes
+        - newEdges
+        - phase
+        - message
+
+    GraphStats:
+      type: object
+      properties:
+        graphId:
+          type: integer
+        phase:
+          type: string
+        totalNodes:
+          type: integer
+        totalEdges:
+          type: integer
+        islands:
+          type: integer
+        bridgeNodes:
+          type: integer
+        maxDepth:
+          type: integer
+        avgConnections:
+          type: number
+        expansionDimensions:
+          type: array
+          items:
+            type: string
+      required:
+        - graphId
+        - phase
+        - totalNodes
+        - totalEdges
+        - islands
+        - bridgeNodes
+        - maxDepth
+        - avgConnections
+        - expansionDimensions

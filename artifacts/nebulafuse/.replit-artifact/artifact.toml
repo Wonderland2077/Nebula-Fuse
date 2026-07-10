@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "NebulaFuse"
+version = "1.0.0"
+id = "artifacts/nebulafuse"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22267
+
+[services.development]
+run = "pnpm --filter @workspace/nebulafuse run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/nebulafuse", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/nebulafuse/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22267"
+BASE_PATH = "/"
